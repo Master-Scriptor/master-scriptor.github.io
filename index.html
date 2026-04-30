@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebSocket Tunnel</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #0d1117; color: #c9d1d9; }
+        .status { padding: 10px; border-radius: 5px; margin: 10px 0; }
+        .online { background: #238636; }
+        .offline { background: #da3633; }
+        #log { background: #161b22; padding: 10px; height: 300px; overflow-y: scroll; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <h1>🔌 WebSocket Tunnel Bridge</h1>
+    <div id="status" class="status offline">🔴 Offline - Connecting to VPS...</div>
+    <div id="log"></div>
+
+    <script>
+        const VPS_IP = "91.107.246.7";  // Your Hetzner VPS IP
+        const WS_PORT = 443;
+        const WS_PATH = "/ws";
+        
+        let ws = null;
+        let logDiv = document.getElementById('log');
+        let statusDiv = document.getElementById('status');
+        
+        function addLog(message) {
+            const entry = document.createElement('div');
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        
+        function connectWebSocket() {
+            const wsUrl = `wss://${VPS_IP}:${WS_PORT}${WS_PATH}`;
+            addLog(`Connecting to ${wsUrl}...`);
+            
+            ws = new WebSocket(wsUrl);
+            
+            ws.onopen = function() {
+                addLog("✅ WebSocket connected to VPS!");
+                statusDiv.className = "status online";
+                statusDiv.innerHTML = "🟢 Online - Tunnel active";
+                
+                // Send a test message
+                ws.send(JSON.stringify({ type: "ping", data: "hello" }));
+            };
+            
+            ws.onmessage = function(event) {
+                addLog(`📨 Received: ${event.data.substring(0, 100)}`);
+                // This is where we'd handle traffic relay
+            };
+            
+            ws.onerror = function(error) {
+                addLog(`❌ WebSocket error: ${error.message || "Unknown error"}`);
+                statusDiv.className = "status offline";
+                statusDiv.innerHTML = "🔴 Error - Check VPS configuration";
+            };
+            
+            ws.onclose = function() {
+                addLog("🔌 WebSocket disconnected. Reconnecting in 5 seconds...");
+                statusDiv.className = "status offline";
+                statusDiv.innerHTML = "🟡 Offline - Reconnecting...";
+                setTimeout(connectWebSocket, 5000);
+            };
+        }
+        
+        // Start connection
+        connectWebSocket();
+    </script>
+</body>
+</html>
